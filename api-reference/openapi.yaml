@@ -19807,6 +19807,8 @@ components:
                 - weekly_amber
                 - weekly_red
                 - source
+                - categories
+                - duration_minutes
             properties:
                 exposure_type:
                     $ref: '#/components/schemas/ExposureType'
@@ -19868,6 +19870,21 @@ components:
                         - hse
                         - organisation
                         - health_plan
+                categories:
+                    type: array
+                    description: |
+                        The categories of the day's records in this organisation, sorted by name. For HAVS each is a row of
+                        HSE Table 1. A record in another organisation adds none, so a day worked only elsewhere has none.
+                    items:
+                        $ref: '#/components/schemas/ExposureDayCategory'
+                duration_minutes:
+                    type: integer
+                    minimum: 0
+                    description: |
+                        The total duration of the day's records in this organisation, to the nearest minute. A record in
+                        another organisation adds none.
+                    examples:
+                        - 95
         ExposureDayRelationships:
             type: object
             description: Relationships for an exposure day
@@ -19891,6 +19908,24 @@ components:
                 - green
                 - amber
                 - red
+        ExposureDayCategory:
+            type: object
+            description: A category an exposure was recorded against on a day.
+            required:
+                - id
+                - name
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The category's id. For HAVS it is a `havs-equipment` id, a row of HSE Table 1.
+                name:
+                    type: string
+                    description: |
+                        The category's name. For HAVS it is the tool type, followed by its characteristic in brackets when
+                        it has one.
+                    examples:
+                        - Breakers (Heavy)
         ExposureGap:
             type: object
             description: |
@@ -25029,19 +25064,25 @@ components:
                 The built-in table a report delivers instead of a saved query. Left out, the report delivers the
                 saved query in its `query` relationship.
 
-                `havs-gaps` delivers the organisation's HAVS gaps over `options.period_days` days ending two days
-                before each run: 7 unless set, at most 31. A day's exposure can be recorded until 24 hours after the
-                day ends, so the day before a run is left for the next one. The frequency sets only when it runs.
+                `havs-gaps` delivers the organisation's HAVS gaps. `havs-exposure` delivers its HAVS exposure, one
+                row per person-day: organisation, first and last name, person id, occupation, categories, date,
+                duration in minutes, points, daily amber and red, the layer that set them, and the band. Its rows are
+                the days `exposure-days` lists, leaving out a day with no points in any organisation.
 
-                Every action on a `havs-gaps` report and its runs needs `havs-compliance:manage` across the
+                Each covers `options.period_days` days ending two days before each run: 7 unless set, at most 31. A
+                day's exposure can be recorded until 24 hours after the day ends, so the day before a run is left for
+                the next one. The frequency sets only when it runs.
+
+                Every action on a report with a source and its runs needs `havs-compliance:manage` across the
                 organisation: creating, listing, viewing, editing, deleting and running one, and listing, viewing
                 and downloading its runs. That grant needs no report permission beside it, and gives nothing over
-                any other report. The report permissions give nothing over a `havs-gaps` report or its runs. A
+                any other report. The report permissions give nothing over a report with a source or its runs. A
                 report with a source names no query.
 
                 A report's source is fixed when it is created. An update that names a different one is refused.
             enum:
                 - havs-gaps
+                - havs-exposure
         ReportFormat:
             type: string
             description: |
@@ -25151,9 +25192,10 @@ components:
                     minimum: 1
                     maximum: 31
                     description: |
-                        How many days a `havs-gaps` report covers, ending two days before each run, from 1 to 31. The day before a run can still gain records, so the next run covers it. Left out,
-                        it is 7. Only a `havs-gaps` report takes it, and its response always shows it. The frequency sets
-                        only when the report runs, so a weekly report can cover the last 14 days.
+                        How many days a report with a `source` covers, ending two days before each run, from 1 to 31. The
+                        day before a run can still gain records, so the next run covers it. Left out, it is 7. Only a
+                        report with a `source` takes it, and its response always shows it. The frequency sets only when
+                        the report runs, so a weekly report can cover the last 14 days.
         ReportState:
             type: string
             description: |
@@ -88607,8 +88649,8 @@ paths:
                 The report runs as the caller: every run executes with the creator's real materialised
                 grants, so a report can never surface rows its owner could not see for themselves. A report
                 on a saved query needs `reports:create`, and the query must exist and the caller must be able
-                to view it. A `havs-gaps` report needs `havs-compliance:manage` across the organisation
-                instead of both.
+                to view it. A report with a `source` (`havs-gaps` or `havs-exposure`) needs
+                `havs-compliance:manage` across the organisation instead of both.
             operationId: CreateReport
             requestBody:
                 $ref: '#/components/requestBodies/CreateReport'
