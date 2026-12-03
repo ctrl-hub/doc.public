@@ -7403,6 +7403,12 @@ components:
                             format: int64
                             minimum: 0
                             default: 0
+                        site_managers:
+                            type: integer
+                            description: The number of site managers across the scheme's work orders.
+                            format: int64
+                            minimum: 0
+                            default: 0
                 completeness:
                     type: object
                     required:
@@ -7682,6 +7688,56 @@ components:
                     properties:
                         data:
                             $ref: '#/components/schemas/ServiceAccountRelationship'
+                operations:
+                    type: object
+                    description: The operations in the scheme's work orders.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/OperationRelationship'
+                permits:
+                    type: object
+                    description: The permits on the scheme's work orders and operations that the caller may see.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/PermitRelationship'
+                properties:
+                    type: object
+                    description: The properties of the scheme's operations.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/PropertyRelationship'
+                streets:
+                    type: object
+                    description: The streets of the scheme's operations.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/StreetRelationship'
+                appointments:
+                    type: object
+                    description: The appointments of the scheme's operations.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/AppointmentRelationship'
         LifecycleStatus:
             type: string
             description: |
@@ -11299,6 +11355,10 @@ components:
                     description: The date and time when the work order was last updated
                     examples:
                         - "2025-05-07T21:12:46Z"
+                imported_at:
+                    type: string
+                    format: date-time
+                    description: When the record was imported from another system. Absent for a record created in Ctrl Hub.
                 modified_at:
                     type: string
                     format: date-time
@@ -11686,6 +11746,56 @@ components:
                     properties:
                         data:
                             $ref: '#/components/schemas/ServiceAccountRelationship'
+                permits:
+                    type: object
+                    description: The permits on the work order's operations that the caller may see.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/PermitRelationship'
+                direct_permits:
+                    type: object
+                    description: The permits held by the work order itself that the caller may see.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/PermitRelationship'
+                properties:
+                    type: object
+                    description: The properties of the work order's operations.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/PropertyRelationship'
+                streets:
+                    type: object
+                    description: The streets of the work order's operations.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/StreetRelationship'
+                appointments:
+                    type: object
+                    description: The appointments of the work order's operations.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/AppointmentRelationship'
         WorkOrderTemplateRelationship:
             type: object
             description: Represents a relationship to a work order template
@@ -14766,25 +14876,25 @@ components:
                     items:
                         $ref: '#/components/schemas/Label'
                 requirements:
-                    oneOf:
-                        - type: object
-                          properties:
-                            forms:
-                                oneOf:
-                                    - type: array
-                                      items:
-                                        type: object
-                                        required:
-                                            - id
-                                            - required
-                                        properties:
-                                            id:
-                                                type: string
-                                                format: uuid
-                                            required:
-                                                type: boolean
-                                    - type: "null"
-                        - type: "null"
+                    type:
+                        - object
+                        - "null"
+                    properties:
+                        forms:
+                            type:
+                                - array
+                                - "null"
+                            items:
+                                type: object
+                                required:
+                                    - id
+                                    - required
+                                properties:
+                                    id:
+                                        type: string
+                                        format: uuid
+                                    required:
+                                        type: boolean
                 status:
                     type: string
                     enum:
@@ -14824,6 +14934,10 @@ components:
                     type: string
                     format: date-time
                     description: The date and time when the operation was last updated
+                imported_at:
+                    type: string
+                    format: date-time
+                    description: When the record was imported from another system. Absent for a record created in Ctrl Hub.
                 counts:
                     type: object
                     required:
@@ -14998,6 +15112,22 @@ components:
                     properties:
                         data:
                             $ref: '#/components/schemas/ServiceAccountRelationship'
+                forms:
+                    type: object
+                    description: The forms the operation requires or offers, the required ones first. The `forms` include reads them.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/FormRelationship'
+                operation_type:
+                    type: object
+                    description: The operation's type, as `type` also links it. The `operation_type` include reads it.
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/OperationTypeRelationship'
         OperationTemplateRelationship:
             type: object
             description: Represents a relationship to an operation template
@@ -18610,6 +18740,7 @@ components:
                 discriminator:
                     propertyName: type
                     mapping:
+                        appointments: "#/components/schemas/CustomerAppointment"
                         forms: "#/components/schemas/Form"
                         operation-templates: "#/components/schemas/OperationTemplate"
                         operation-types: "#/components/schemas/OperationType"
@@ -18618,11 +18749,13 @@ components:
                         properties: "#/components/schemas/Property"
                         schemes: "#/components/schemas/Scheme"
                         streets: "#/components/schemas/Street"
+                        permits: "#/components/schemas/Permit"
                         street-manager-permits: "#/components/schemas/StreetManagerPermit"
                         teams: "#/components/schemas/Team"
                         users: "#/components/schemas/User"
                         work-orders: "#/components/schemas/WorkOrder"
                 oneOf:
+                    - $ref: '#/components/schemas/CustomerAppointment'
                     - $ref: '#/components/schemas/Form'
                     - $ref: '#/components/schemas/OperationTemplate'
                     - $ref: '#/components/schemas/OperationType'
@@ -18631,10 +18764,57 @@ components:
                     - $ref: '#/components/schemas/Property'
                     - $ref: '#/components/schemas/Scheme'
                     - $ref: '#/components/schemas/Street'
+                    - $ref: '#/components/schemas/Permit'
                     - $ref: '#/components/schemas/StreetManagerPermit'
                     - $ref: '#/components/schemas/Team'
                     - $ref: '#/components/schemas/User'
                     - $ref: '#/components/schemas/WorkOrder'
+        CustomerAppointment:
+            type: object
+            description: An appointment
+            required:
+                - id
+                - type
+                - attributes
+                - meta
+                - relationships
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The unique identifier of the appointment.
+                type:
+                    type: string
+                    const: appointments
+                attributes:
+                    $ref: '#/components/schemas/CustomerAppointmentAttributes'
+                meta:
+                    $ref: '#/components/schemas/CustomerAppointmentMeta'
+                relationships:
+                    $ref: '#/components/schemas/CustomerAppointmentRelationships'
+        Permit:
+            type: object
+            description: A permit
+            required:
+                - id
+                - type
+                - attributes
+                - meta
+                - relationships
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The unique identifier of the permit.
+                type:
+                    type: string
+                    const: permits
+                attributes:
+                    $ref: '#/components/schemas/PermitAttributes'
+                meta:
+                    $ref: '#/components/schemas/PermitMeta'
+                relationships:
+                    $ref: '#/components/schemas/PermitRelationships'
         StreetManagerPermit:
             type: object
             description: A street manager permit
@@ -18658,6 +18838,310 @@ components:
                     $ref: '#/components/schemas/StreetManagerPermitMeta'
                 relationships:
                     $ref: '#/components/schemas/StreetManagerPermitRelationships'
+        CustomerAppointmentAttributes:
+            type: object
+            description: Attributes of an appointment.
+            required:
+                - start_time
+                - end_time
+                - medical_dependency
+                - on_ecr
+                - animals
+                - cancelled_at
+                - cancelled_by
+                - cancellation_reason
+            properties:
+                start_time:
+                    type: string
+                    format: date-time
+                    description: The start time of the appointment.
+                end_time:
+                    type: string
+                    format: date-time
+                    description: The end time of the appointment.
+                notes:
+                    type: string
+                    description: The notes associated with the appointment.
+                medical_dependency:
+                    type: boolean
+                    description: Indicates if there is anyone in the household is medically dependent on electricity.
+                on_ecr:
+                    type: boolean
+                    description: Indicates if the customer is on the ECR (Emergency Control Register).
+                on_ecr_notes:
+                    type: string
+                    description: Notes regarding the ECR of the customer.
+                animals:
+                    type: boolean
+                    description: Indicates if there are any animals in the household.
+                status:
+                    type: string
+                    enum:
+                        - scheduled
+                        - cancelled
+                        - aborted
+                    description: |
+                        Lifecycle state of the appointment.
+
+                        - `scheduled` is the default for newly created appointments.
+                        - `cancelled` is set by the cancel action (a scheduler cancelling before attendance).
+                        - `aborted` is reserved for engineer-on-site outcomes and is not yet settable via the API.
+                    readOnly: true
+                cancelled_at:
+                    type:
+                        - string
+                        - "null"
+                    x-omitempty: false
+                    format: date-time
+                    description: Time the appointment was cancelled. Null for non-cancelled appointments.
+                    readOnly: true
+                cancelled_by:
+                    type:
+                        - string
+                        - "null"
+                    x-omitempty: false
+                    format: uuid
+                    description: ID of the user who cancelled the appointment. Null for non-cancelled appointments.
+                    readOnly: true
+                cancellation_reason:
+                    type:
+                        - string
+                        - "null"
+                    x-omitempty: false
+                    description: Optional reason captured when the appointment was cancelled. Null when none was given, or the appointment is not cancelled.
+                    readOnly: true
+        CustomerAppointmentMeta:
+            type: object
+            description: Metadata for an appointment
+            required:
+                - created_at
+                - updated_at
+                - modified_at
+            properties:
+                created_at:
+                    type: string
+                    format: date-time
+                    description: The date and time when the appointment was created
+                updated_at:
+                    type: string
+                    format: date-time
+                    description: The date and time when the appointment was last updated
+                modified_at:
+                    type: string
+                    format: date-time
+                    description: The date and time when the appointment was last modified
+        CustomerAppointmentRelationships:
+            type: object
+            description: Relationships for an appointment
+            required:
+                - author
+                - interaction
+                - operation
+            properties:
+                author:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/AuthorRelationship'
+                interaction:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/CustomerInteractionRelationship'
+                operation:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/OperationRelationship'
+                time_band:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/TimeBandRelationship'
+                organisation:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/OrganisationRelationship'
+        PermitAttributes:
+            type: object
+            description: Attributes for a permit
+            properties:
+                dates:
+                    type: object
+                    properties:
+                        start:
+                            type: string
+                            format: date-time
+                            description: Permit start date
+                            examples:
+                                - "2025-09-01T09:00:00Z"
+                        end:
+                            type: string
+                            format: date-time
+                            description: Permit end date
+                            examples:
+                                - "2025-09-30T17:00:00Z"
+                risk:
+                    type: object
+                    properties:
+                        remaining:
+                            type: object
+                            properties:
+                                days:
+                                    type: number
+                                    format: double
+                                    description: Remaining days
+                                    examples:
+                                        - 5.0
+                                percent:
+                                    type: number
+                                    format: double
+                                    minimum: 0
+                                    maximum: 100
+                                    description: Remaining time as percentage (0-100)
+                                    examples:
+                                        - 50.0
+                        status:
+                            type: string
+                            description: >-
+                                Risk status. `none` is reported when the works' status means the permit can no longer carry any risk, which is the case for completed and cancelled works.
+                            enum:
+                                - "none"
+                                - "low"
+                                - "medium"
+                                - "high"
+                            examples:
+                                - low
+        PermitMeta:
+            type: object
+            description: Metadata for a permit
+            required:
+                - created_at
+                - updated_at
+                - modified_at
+            properties:
+                created_at:
+                    type: string
+                    format: date-time
+                    description: The date and time when the permit was created
+                    examples:
+                        - "2025-10-21T15:03:18.069Z"
+                updated_at:
+                    type: string
+                    format: date-time
+                    description: The date and time when the permit was last updated
+                    examples:
+                        - "2025-10-21T15:03:18.069Z"
+                modified_at:
+                    type: string
+                    format: date-time
+                    description: The date and time when the permit was last modified
+                    examples:
+                        - "2025-10-21T15:03:18.069Z"
+                source_permit:
+                    type: object
+                    description: The underlying source permit that this permit is based on, for example the Street Manager one
+                    properties:
+                        usrn:
+                            type: integer
+                            format: int64
+                            description: The USRN of the source permit
+                            examples:
+                                - 1234567890
+                        reference:
+                            type: string
+                            description: The reference ID of the source permit
+                            examples:
+                                - SM-12345
+                        status:
+                            type: string
+                            description: The permit status associated of the source permit
+                            examples:
+                                - refused
+                        work_status:
+                            type: string
+                            description: The work status associated of the source permit
+                            examples:
+                                - in_progress
+                governance:
+                    type: object
+                    properties:
+                        complete:
+                            type: boolean
+                            description: Whether the permit has been completed
+                            examples:
+                                - true
+        PermitRelationships:
+            type: object
+            description: Relationships for a permit
+            required:
+                - organisation
+            properties:
+                organisation:
+                    type: object
+                    description: >-
+                        The organisation that attached this permit, and so the only one that may remove it. Not the owner of the work order or operation it hangs off: on a shared scheme a contractor's permit sits on the scheme owner's work order, visible to the scheme owner but removable only by the contractor.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/OrganisationRelationship'
+                operation:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/OperationRelationship'
+                work_order:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/WorkOrderRelationship'
+                street_manager_permit:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/StreetManagerPermitRelationship'
+                responsible_people:
+                    type: object
+                    description: The people responsible for the permit, copied from its work order's site managers. The `responsible_people` include reads them.
+                    required:
+                        - data
+                    properties:
+                        data:
+                            type: array
+                            items:
+                                $ref: '#/components/schemas/UserRelationship'
+        StreetManagerPermitRelationship:
+            type: object
+            description: Represents a relationship to a street manager permit
+            required:
+                - id
+                - type
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The unique identifier of the street manager permit
+                type:
+                    type: string
+                    const: street-manager-permits
         StreetManagerPermitAttributes:
             type: object
             description: Attributes for a street manager permit
@@ -19218,29 +19702,6 @@ components:
                     properties:
                         data:
                             $ref: '#/components/schemas/PropertyRelationship'
-        CustomerAppointment:
-            type: object
-            description: An appointment
-            required:
-                - id
-                - type
-                - attributes
-                - meta
-                - relationships
-            properties:
-                id:
-                    type: string
-                    format: uuid
-                    description: The unique identifier of the appointment.
-                type:
-                    type: string
-                    const: appointments
-                attributes:
-                    $ref: '#/components/schemas/CustomerAppointmentAttributes'
-                meta:
-                    $ref: '#/components/schemas/CustomerAppointmentMeta'
-                relationships:
-                    $ref: '#/components/schemas/CustomerAppointmentRelationships'
         AppointmentIncludes:
             type: array
             description: Related resources that can be included when an appointment is returned
@@ -19255,141 +19716,6 @@ components:
                     - $ref: '#/components/schemas/CustomerInteraction'
                     - $ref: '#/components/schemas/Operation'
                     - $ref: '#/components/schemas/Organisation'
-        CustomerAppointmentAttributes:
-            type: object
-            description: Attributes of an appointment.
-            required:
-                - start_time
-                - end_time
-                - medical_dependency
-                - on_ecr
-                - animals
-                - cancelled_at
-                - cancelled_by
-                - cancellation_reason
-            properties:
-                start_time:
-                    type: string
-                    format: date-time
-                    description: The start time of the appointment.
-                end_time:
-                    type: string
-                    format: date-time
-                    description: The end time of the appointment.
-                notes:
-                    type: string
-                    description: The notes associated with the appointment.
-                medical_dependency:
-                    type: boolean
-                    description: Indicates if there is anyone in the household is medically dependent on electricity.
-                on_ecr:
-                    type: boolean
-                    description: Indicates if the customer is on the ECR (Emergency Control Register).
-                on_ecr_notes:
-                    type: string
-                    description: Notes regarding the ECR of the customer.
-                animals:
-                    type: boolean
-                    description: Indicates if there are any animals in the household.
-                status:
-                    type: string
-                    enum:
-                        - scheduled
-                        - cancelled
-                        - aborted
-                    description: |
-                        Lifecycle state of the appointment.
-
-                        - `scheduled` is the default for newly created appointments.
-                        - `cancelled` is set by the cancel action (a scheduler cancelling before attendance).
-                        - `aborted` is reserved for engineer-on-site outcomes and is not yet settable via the API.
-                    readOnly: true
-                cancelled_at:
-                    type:
-                        - string
-                        - "null"
-                    x-omitempty: false
-                    format: date-time
-                    description: Time the appointment was cancelled. Null for non-cancelled appointments.
-                    readOnly: true
-                cancelled_by:
-                    type:
-                        - string
-                        - "null"
-                    x-omitempty: false
-                    format: uuid
-                    description: ID of the user who cancelled the appointment. Null for non-cancelled appointments.
-                    readOnly: true
-                cancellation_reason:
-                    type:
-                        - string
-                        - "null"
-                    x-omitempty: false
-                    description: Optional reason captured when the appointment was cancelled. Null when none was given, or the appointment is not cancelled.
-                    readOnly: true
-        CustomerAppointmentMeta:
-            type: object
-            description: Metadata for an appointment
-            required:
-                - created_at
-                - updated_at
-                - modified_at
-            properties:
-                created_at:
-                    type: string
-                    format: date-time
-                    description: The date and time when the appointment was created
-                updated_at:
-                    type: string
-                    format: date-time
-                    description: The date and time when the appointment was last updated
-                modified_at:
-                    type: string
-                    format: date-time
-                    description: The date and time when the appointment was last modified
-        CustomerAppointmentRelationships:
-            type: object
-            description: Relationships for an appointment
-            required:
-                - author
-                - interaction
-                - operation
-            properties:
-                author:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/AuthorRelationship'
-                interaction:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/CustomerInteractionRelationship'
-                operation:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/OperationRelationship'
-                time_band:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/TimeBandRelationship'
-                organisation:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/OrganisationRelationship'
         ContactIncludes:
             type: array
             description: Related resources that can be included when a contact is returned
@@ -19497,6 +19823,84 @@ components:
                 - havs
             examples:
                 - havs
+        ExposureBreachCounts:
+            type: object
+            description: |
+                The counts of the breaches a filter selects, over the people the caller may view, computed when
+                asked for.
+            required:
+                - id
+                - type
+                - attributes
+            properties:
+                id:
+                    type: string
+                    description: |
+                        The exposure type. It is unique within the organisation in the path and the filter: other
+                        filters give other counts under the same id.
+                    example: havs
+                type:
+                    type: string
+                    const: exposure-breach-counts
+                attributes:
+                    $ref: '#/components/schemas/ExposureBreachCountsAttributes'
+        ExposureBreachCountsAttributes:
+            type: object
+            description: Attributes of exposure breach counts
+            required:
+                - exposure_type
+                - total
+                - by_status
+                - by_action
+            properties:
+                exposure_type:
+                    $ref: '#/components/schemas/ExposureType'
+                total:
+                    type: integer
+                    format: int64
+                    description: How many breaches the filter selects.
+                by_status:
+                    type: object
+                    description: How many of them have each status. Every status is present, 0 when none has it.
+                    required:
+                        - open
+                        - acknowledged
+                        - closed
+                    properties:
+                        open:
+                            type: integer
+                            format: int64
+                        acknowledged:
+                            type: integer
+                            format: int64
+                        closed:
+                            type: integer
+                            format: int64
+                by_action:
+                    type: array
+                    description: |
+                        How many of them were acknowledged with each action, most first, then by name. Only actions
+                        taken on at least one of them are listed.
+                    items:
+                        $ref: '#/components/schemas/ExposureBreachActionCount'
+        ExposureBreachActionCount:
+            type: object
+            description: How many breaches were acknowledged with one action.
+            required:
+                - action
+                - action_name
+                - count
+            properties:
+                action:
+                    type: string
+                    format: uuid
+                    description: The id of the exposure breach action.
+                action_name:
+                    type: string
+                    description: The action's name when it was taken.
+                count:
+                    type: integer
+                    format: int64
         ExposureBreach:
             type: object
             description: |
@@ -19542,6 +19946,7 @@ components:
                 - status
                 - over_limit
                 - notified_at
+                - notified_to
                 - acknowledgement
                 - sign_off
                 - revisions
@@ -19611,6 +20016,14 @@ components:
                         - "null"
                     format: date-time
                     description: When everyone the breach is told to was told, or null until then.
+                notified_to:
+                    type: array
+                    description: |
+                        The ids of the users told about the breach when `notified_at` was set. Empty until then, and
+                        for a breach notified before the recipients were kept, which has the time only.
+                    items:
+                        type: string
+                        format: uuid
                 acknowledgement:
                     oneOf:
                         - $ref: '#/components/schemas/ExposureBreachAcknowledgement'
@@ -21728,29 +22141,6 @@ components:
                 oneOf:
                     - $ref: '#/components/schemas/Form'
                     - $ref: '#/components/schemas/Organisation'
-        Permit:
-            type: object
-            description: A permit
-            required:
-                - id
-                - type
-                - attributes
-                - meta
-                - relationships
-            properties:
-                id:
-                    type: string
-                    format: uuid
-                    description: The unique identifier of the permit.
-                type:
-                    type: string
-                    const: permits
-                attributes:
-                    $ref: '#/components/schemas/PermitAttributes'
-                meta:
-                    $ref: '#/components/schemas/PermitMeta'
-                relationships:
-                    $ref: '#/components/schemas/PermitRelationships'
         PermitIncludes:
             type: array
             description: Related resources that can be included when a permit is returned
@@ -21850,165 +22240,6 @@ components:
                                                     description: Number of permits with high risk on the current page
                                                     examples:
                                                         - 4
-        PermitAttributes:
-            type: object
-            description: Attributes for a permit
-            properties:
-                dates:
-                    type: object
-                    properties:
-                        start:
-                            type: string
-                            format: date-time
-                            description: Permit start date
-                            examples:
-                                - "2025-09-01T09:00:00Z"
-                        end:
-                            type: string
-                            format: date-time
-                            description: Permit end date
-                            examples:
-                                - "2025-09-30T17:00:00Z"
-                risk:
-                    type: object
-                    properties:
-                        remaining:
-                            type: object
-                            properties:
-                                days:
-                                    type: number
-                                    format: float
-                                    description: Remaining days
-                                    examples:
-                                        - 5.0
-                                percent:
-                                    type: number
-                                    format: float
-                                    minimum: 0
-                                    maximum: 100
-                                    description: Remaining time as percentage (0-100)
-                                    examples:
-                                        - 50.0
-                        status:
-                            type: string
-                            description: >-
-                                Risk status. `none` is reported when the works' status means the permit can no longer carry any risk, which is the case for completed and cancelled works.
-                            enum:
-                                - "none"
-                                - "low"
-                                - "medium"
-                                - "high"
-                            examples:
-                                - low
-        PermitMeta:
-            type: object
-            description: Metadata for a permit
-            required:
-                - created_at
-                - updated_at
-                - modified_at
-            properties:
-                created_at:
-                    type: string
-                    format: date-time
-                    description: The date and time when the permit was created
-                    examples:
-                        - "2025-10-21T15:03:18.069Z"
-                updated_at:
-                    type: string
-                    format: date-time
-                    description: The date and time when the permit was last updated
-                    examples:
-                        - "2025-10-21T15:03:18.069Z"
-                modified_at:
-                    type: string
-                    format: date-time
-                    description: The date and time when the permit was last modified
-                    examples:
-                        - "2025-10-21T15:03:18.069Z"
-                source_permit:
-                    type: object
-                    description: The underlying source permit that this permit is based on, for example the Street Manager one
-                    properties:
-                        usrn:
-                            type: integer
-                            format: int64
-                            description: The USRN of the source permit
-                            examples:
-                                - 1234567890
-                        reference:
-                            type: string
-                            description: The reference ID of the source permit
-                            examples:
-                                - SM-12345
-                        status:
-                            type: string
-                            description: The permit status associated of the source permit
-                            examples:
-                                - refused
-                        work_status:
-                            type: string
-                            description: The work status associated of the source permit
-                            examples:
-                                - in_progress
-                governance:
-                    type: object
-                    properties:
-                        complete:
-                            type: boolean
-                            description: Whether the permit has been completed
-                            examples:
-                                - true
-        PermitRelationships:
-            type: object
-            description: Relationships for a permit
-            required:
-                - organisation
-            properties:
-                organisation:
-                    type: object
-                    description: >-
-                        The organisation that attached this permit, and so the only one that may remove it. Not the owner of the work order or operation it hangs off: on a shared scheme a contractor's permit sits on the scheme owner's work order, visible to the scheme owner but removable only by the contractor.
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/OrganisationRelationship'
-                operation:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/OperationRelationship'
-                work_order:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/WorkOrderRelationship'
-                street_manager_permit:
-                    type: object
-                    required:
-                        - data
-                    properties:
-                        data:
-                            $ref: '#/components/schemas/StreetManagerPermitRelationship'
-        StreetManagerPermitRelationship:
-            type: object
-            description: Represents a relationship to a street manager permit
-            required:
-                - id
-                - type
-            properties:
-                id:
-                    type: string
-                    format: uuid
-                    description: The unique identifier of the street manager permit
-                type:
-                    type: string
-                    const: street-manager-permits
         SchemeTemplate:
             type: object
             description: A scheme template
@@ -22098,6 +22329,7 @@ components:
                         scheme-contracts: "#/components/schemas/SchemeContract"
                         scheme-templates: "#/components/schemas/SchemeTemplate"
                         streets: "#/components/schemas/Street"
+                        permits: "#/components/schemas/Permit"
                         street-manager-permits: "#/components/schemas/StreetManagerPermit"
                         teams: "#/components/schemas/Team"
                         users: "#/components/schemas/User"
@@ -22112,6 +22344,7 @@ components:
                     - $ref: '#/components/schemas/SchemeContract'
                     - $ref: '#/components/schemas/SchemeTemplate'
                     - $ref: '#/components/schemas/Street'
+                    - $ref: '#/components/schemas/Permit'
                     - $ref: '#/components/schemas/StreetManagerPermit'
                     - $ref: '#/components/schemas/Team'
                     - $ref: '#/components/schemas/User'
@@ -25067,7 +25300,10 @@ components:
                 `havs-gaps` delivers the organisation's HAVS gaps. `havs-exposure` delivers its HAVS exposure, one
                 row per person-day: organisation, first and last name, person id, occupation, categories, date,
                 duration in minutes, points, daily amber and red, the layer that set them, and the band. Its rows are
-                the days `exposure-days` lists, leaving out a day with no points in any organisation.
+                the days `exposure-days` lists, leaving out a day with no points in any organisation. `havs-breaches`
+                delivers one row per HAVS breach with a day in the period, with who was told, the acknowledgement with
+                its action and note, and the sign-off. Its email's body counts them by status and by acknowledgement
+                action. The attached or linked CSV holds the rows only.
 
                 Each covers `options.period_days` days ending two days before each run: 7 unless set, at most 31. A
                 day's exposure can be recorded until 24 hours after the day ends, so the day before a run is left for
@@ -25083,6 +25319,7 @@ components:
             enum:
                 - havs-gaps
                 - havs-exposure
+                - havs-breaches
         ReportFormat:
             type: string
             description: |
@@ -30402,24 +30639,28 @@ components:
                     propertyName: type
                     mapping:
                         appointments: "#/components/schemas/CustomerAppointment"
+                        folders: "#/components/schemas/Folder"
                         operations: "#/components/schemas/Operation"
                         organisations: "#/components/schemas/Organisation"
                         locations: "#/components/schemas/Location"
                         properties: "#/components/schemas/Property"
                         schemes: "#/components/schemas/Scheme"
                         streets: "#/components/schemas/Street"
+                        permits: "#/components/schemas/Permit"
                         street-manager-permits: "#/components/schemas/StreetManagerPermit"
                         teams: "#/components/schemas/Team"
                         users: "#/components/schemas/User"
                         work-order-templates: "#/components/schemas/WorkOrderTemplate"
                 oneOf:
                     - $ref: '#/components/schemas/CustomerAppointment'
+                    - $ref: '#/components/schemas/Folder'
                     - $ref: '#/components/schemas/Operation'
                     - $ref: '#/components/schemas/Organisation'
                     - $ref: '#/components/schemas/Location'
                     - $ref: '#/components/schemas/Property'
                     - $ref: '#/components/schemas/Scheme'
                     - $ref: '#/components/schemas/Street'
+                    - $ref: '#/components/schemas/Permit'
                     - $ref: '#/components/schemas/StreetManagerPermit'
                     - $ref: '#/components/schemas/Team'
                     - $ref: '#/components/schemas/User'
@@ -36350,6 +36591,26 @@ components:
                               properties:
                                 data:
                                     $ref: '#/components/schemas/ExposureBreachAction'
+                            - $ref: '#/components/schemas/JSONAPI'
+        GetExposureBreachCounts:
+            description: Get the counts of the breaches a filter selects.
+            headers:
+                Content-Type:
+                    $ref: '#/components/headers/content-type'
+                Content-Length:
+                    $ref: '#/components/headers/content-length'
+                X-Request-ID:
+                    $ref: '#/components/headers/x-request-id'
+            content:
+                application/vnd.api+json:
+                    schema:
+                        allOf:
+                            - type: object
+                              required:
+                                - data
+                              properties:
+                                data:
+                                    $ref: '#/components/schemas/ExposureBreachCounts'
                             - $ref: '#/components/schemas/JSONAPI'
         ListExposureBreaches:
             description: Get a list of exposure breaches.
@@ -45344,6 +45605,10 @@ components:
                 - `eq(status,open)` or `in(status,[open,acknowledged])`: only breaches with these statuses.
                 - `eq(period,daily)` or `in(period,[daily,weekly])`: only daily or weekly breaches.
                 - `eq(subject,xxx)` or `in(subject,[xxx,yyy])`: only these people.
+                - `eq(action,xxx)` or `in(action,[xxx,yyy])`: only breaches whose current acknowledgement took
+                  one of these exposure breach actions, by id. An open breach has none, so matches no action.
+                - `eq(over_limit,true)` or `eq(over_limit,false)`: only breaches still over their limit, or only
+                  those corrected below it.
                 - `ge(date,YYYY-MM-DD)` and `le(date,YYYY-MM-DD)`: only breaches with a day on or after, and on or
                   before, these Europe/London days.
 
@@ -45940,6 +46205,7 @@ components:
                         - work_order
                         - street_manager_permit
                         - responsible_people
+                        - organisation
         permit_filter:
             name: filter
             in: query
@@ -58621,29 +58887,29 @@ components:
                                                 items:
                                                     $ref: '#/components/schemas/Label'
                                             requirements:
-                                                oneOf:
-                                                    - type: object
-                                                      description: Operation requirements
-                                                      properties:
-                                                        forms:
-                                                            oneOf:
-                                                                - type: array
-                                                                  description: Required forms for the operation
-                                                                  items:
-                                                                    type: object
-                                                                    required:
-                                                                        - id
-                                                                        - required
-                                                                    properties:
-                                                                        id:
-                                                                            type: string
-                                                                            format: uuid
-                                                                            description: Form ID
-                                                                        required:
-                                                                            type: boolean
-                                                                            description: Whether the form is required
-                                                                - {}
-                                                    - {}
+                                                type:
+                                                    - object
+                                                    - "null"
+                                                description: Operation requirements
+                                                properties:
+                                                    forms:
+                                                        type:
+                                                            - array
+                                                            - "null"
+                                                        description: Required forms for the operation
+                                                        items:
+                                                            type: object
+                                                            required:
+                                                                - id
+                                                                - required
+                                                            properties:
+                                                                id:
+                                                                    type: string
+                                                                    format: uuid
+                                                                    description: Form ID
+                                                                required:
+                                                                    type: boolean
+                                                                    description: Whether the form is required
                                             status:
                                                 type: string
                                                 description: Current status of the operation
@@ -58717,6 +58983,46 @@ components:
                                                         type: array
                                                         items:
                                                             $ref: '#/components/schemas/LocationRelationship'
+                                            properties:
+                                                type: object
+                                                description: The properties the operation is carried out at.
+                                                properties:
+                                                    data:
+                                                        type: array
+                                                        items:
+                                                            $ref: '#/components/schemas/PropertyRelationship'
+                                            streets:
+                                                type: object
+                                                description: The streets the operation is carried out on.
+                                                properties:
+                                                    data:
+                                                        type: array
+                                                        items:
+                                                            $ref: '#/components/schemas/StreetRelationship'
+                                            permits:
+                                                type: object
+                                                description: The permits that cover the operation.
+                                                properties:
+                                                    data:
+                                                        type: array
+                                                        items:
+                                                            $ref: '#/components/schemas/PermitRelationship'
+                                            assignees:
+                                                type: object
+                                                description: The users assigned to the operation.
+                                                properties:
+                                                    data:
+                                                        type: array
+                                                        items:
+                                                            $ref: '#/components/schemas/UserRelationship'
+                                            teams:
+                                                type: object
+                                                description: The teams assigned to the operation.
+                                                properties:
+                                                    data:
+                                                        type: array
+                                                        items:
+                                                            $ref: '#/components/schemas/TeamRelationship'
         PatchOperation:
             required: true
             description: Partial update for an operation. All fields are optional — only provided fields are updated.
@@ -58790,29 +59096,29 @@ components:
                                                 items:
                                                     $ref: '#/components/schemas/Label'
                                             requirements:
-                                                oneOf:
-                                                    - type: object
-                                                      description: Operation requirements
-                                                      properties:
-                                                        forms:
-                                                            oneOf:
-                                                                - type: array
-                                                                  description: Required forms for the operation
-                                                                  items:
-                                                                    type: object
-                                                                    required:
-                                                                        - id
-                                                                        - required
-                                                                    properties:
-                                                                        id:
-                                                                            type: string
-                                                                            format: uuid
-                                                                            description: Form ID
-                                                                        required:
-                                                                            type: boolean
-                                                                            description: Whether the form is required
-                                                                - type: "null"
-                                                    - type: "null"
+                                                type:
+                                                    - object
+                                                    - "null"
+                                                description: Operation requirements
+                                                properties:
+                                                    forms:
+                                                        type:
+                                                            - array
+                                                            - "null"
+                                                        description: Required forms for the operation
+                                                        items:
+                                                            type: object
+                                                            required:
+                                                                - id
+                                                                - required
+                                                            properties:
+                                                                id:
+                                                                    type: string
+                                                                    format: uuid
+                                                                    description: Form ID
+                                                                required:
+                                                                    type: boolean
+                                                                    description: Whether the form is required
                                             status:
                                                 type: string
                                                 description: Current status of the operation
@@ -58926,29 +59232,29 @@ components:
                                                 items:
                                                     $ref: '#/components/schemas/Label'
                                             requirements:
-                                                oneOf:
-                                                    - type: object
-                                                      description: Operation requirements
-                                                      properties:
-                                                        forms:
-                                                            oneOf:
-                                                                - type: array
-                                                                  description: Required forms for the operation
-                                                                  items:
-                                                                    type: object
-                                                                    required:
-                                                                        - id
-                                                                        - required
-                                                                    properties:
-                                                                        id:
-                                                                            type: string
-                                                                            format: uuid
-                                                                            description: Form ID
-                                                                        required:
-                                                                            type: boolean
-                                                                            description: Whether the form is required
-                                                                - {}
-                                                    - {}
+                                                type:
+                                                    - object
+                                                    - "null"
+                                                description: Operation requirements
+                                                properties:
+                                                    forms:
+                                                        type:
+                                                            - array
+                                                            - "null"
+                                                        description: Required forms for the operation
+                                                        items:
+                                                            type: object
+                                                            required:
+                                                                - id
+                                                                - required
+                                                            properties:
+                                                                id:
+                                                                    type: string
+                                                                    format: uuid
+                                                                    description: Form ID
+                                                                required:
+                                                                    type: boolean
+                                                                    description: Whether the form is required
                                             status:
                                                 type: string
                                                 description: Current status of the operation
@@ -64606,6 +64912,11 @@ components:
                                         properties:
                                             read_only:
                                                 type: boolean
+                                            permissions:
+                                                type: array
+                                                description: The permissions stored with the share.
+                                                items:
+                                                    type: string
                                     relationships:
                                         type: object
                                         required:
@@ -64680,6 +64991,11 @@ components:
                                         properties:
                                             read_only:
                                                 type: boolean
+                                            permissions:
+                                                type: array
+                                                description: The permissions stored with the share.
+                                                items:
+                                                    type: string
         UpdateOrganisationSecuritySettings:
             required: true
             description: The security-settings for the organisation to update.
@@ -71937,8 +72253,6 @@ paths:
             summary: List cost item versions
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List cost item versions
@@ -71971,8 +72285,6 @@ paths:
             summary: Create a cost item version
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Create a cost item version
@@ -72000,8 +72312,6 @@ paths:
             summary: Delete a cost item version
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Delete a cost item version
@@ -72029,8 +72339,6 @@ paths:
             summary: Get a cost item version
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Get a cost item version
@@ -72064,8 +72372,6 @@ paths:
             summary: Update a cost item version
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Update a cost item version
@@ -72096,8 +72402,6 @@ paths:
             summary: List cost items
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List cost items
@@ -72124,8 +72428,6 @@ paths:
             summary: Create a cost item
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Create a cost item
@@ -72158,8 +72460,6 @@ paths:
             summary: Delete a cost item
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Delete a cost item
@@ -72187,8 +72487,6 @@ paths:
             summary: Get a cost item
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Get a cost item
@@ -72219,8 +72517,6 @@ paths:
             summary: Update a cost item
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Update a cost item
@@ -72255,8 +72551,6 @@ paths:
             summary: List cost kit lines
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List cost kit lines
@@ -72288,8 +72582,6 @@ paths:
             summary: Add a rate code to a cost kit
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Add a rate code to a cost kit
@@ -72320,8 +72612,6 @@ paths:
             summary: Remove a rate code from a cost kit
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Remove a rate code from a cost kit
@@ -72347,8 +72637,6 @@ paths:
             summary: Get a cost kit line
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Get a cost kit line
@@ -72383,8 +72671,6 @@ paths:
             summary: Update a cost kit line
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Update a cost kit line
@@ -72422,8 +72708,6 @@ paths:
             summary: List cost kits
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List cost kits
@@ -72454,8 +72738,6 @@ paths:
             summary: Create a cost kit
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Create a cost kit
@@ -72489,8 +72771,6 @@ paths:
             summary: Delete a cost kit
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Delete a cost kit
@@ -72522,8 +72802,6 @@ paths:
             summary: Get a cost kit
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Get a cost kit
@@ -72559,8 +72837,6 @@ paths:
             summary: Update a cost kit
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Update a cost kit
@@ -72613,10 +72889,6 @@ paths:
             summary: Apply a cost kit to a cost sheet
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
-                entity: CostKit
-                manual: true
             x-mint:
                 metadata:
                     title: Apply a cost kit
@@ -72654,8 +72926,6 @@ paths:
             summary: List cost lines
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List cost lines
@@ -72691,8 +72961,6 @@ paths:
             summary: Create a cost line
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Create a cost line
@@ -72720,8 +72988,6 @@ paths:
             summary: Delete a cost line
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Delete a cost line
@@ -72749,8 +73015,6 @@ paths:
             summary: Get a cost line
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Get a cost line
@@ -72787,8 +73051,6 @@ paths:
             summary: Update a cost line
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Update a cost line
@@ -72854,8 +73116,6 @@ paths:
             summary: List cost roll-ups
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List cost roll-ups
@@ -72894,8 +73154,6 @@ paths:
             summary: List cost sheets
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List cost sheets
@@ -72926,8 +73184,6 @@ paths:
             summary: Create a cost sheet
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Create a cost sheet
@@ -72959,8 +73215,6 @@ paths:
             summary: Delete a cost sheet
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Delete a cost sheet
@@ -72988,8 +73242,6 @@ paths:
             summary: Get a cost sheet
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Get a cost sheet
@@ -73022,8 +73274,6 @@ paths:
             summary: Update a cost sheet
             tags:
                 - Costs
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Update a cost sheet
@@ -80631,8 +80881,6 @@ paths:
             summary: List operation types
             tags:
                 - Operations
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: List operation types
@@ -80659,8 +80907,6 @@ paths:
             summary: Create an operation type
             tags:
                 - Operations
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Create an operation type
@@ -80692,8 +80938,6 @@ paths:
             summary: Delete an operation type
             tags:
                 - Operations
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Delete an operation type
@@ -80721,8 +80965,6 @@ paths:
             summary: Get an operation type
             tags:
                 - Operations
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Get an operation type
@@ -80751,8 +80993,6 @@ paths:
             summary: Update an operation type
             tags:
                 - Operations
-            x-ctrl-hub:
-                domain: projects
             x-mint:
                 metadata:
                     title: Update an operation type
@@ -80847,9 +81087,6 @@ paths:
             summary: Delete an operation
             tags:
                 - Operations
-            x-ctrl-hub:
-                domain: projects
-                entity: Operation
             x-mint:
                 metadata:
                     title: Delete an operation
@@ -80976,9 +81213,6 @@ paths:
             summary: Allocate an operation to a work order
             tags:
                 - Operations
-            x-ctrl-hub:
-                domain: projects
-                entity: Operation
             x-mint:
                 metadata:
                     title: Allocate an operation
@@ -81046,7 +81280,7 @@ paths:
                 description: Replace the existing appointment for the operation
                 required: true
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceOperationRelationshipToAppointment'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -81122,7 +81356,7 @@ paths:
                 description: Replace existing assignees to the operation
                 required: true
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceAssigneeRelationshipsToOperation'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -81313,7 +81547,7 @@ paths:
             requestBody:
                 $ref: '#/components/requestBodies/ReplacePermitRelationshipsToOperation'
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceOperationPermits'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -81401,7 +81635,7 @@ paths:
             requestBody:
                 $ref: '#/components/requestBodies/ReplacePropertyRelationshipsToOperation'
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceOperationProperties'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -81489,7 +81723,7 @@ paths:
             requestBody:
                 $ref: '#/components/requestBodies/ReplaceStreetRelationshipsToOperation'
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceOperationStreets'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -81590,7 +81824,7 @@ paths:
             requestBody:
                 $ref: '#/components/requestBodies/ReplaceTeamRelationshipsToOperation'
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceOperationTeams'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -82819,6 +83053,43 @@ paths:
             x-mint:
                 metadata:
                     title: Archive an exposure breach action
+    /v3/orgs/{org_id}/exposure-breach-counts:
+        get:
+            description: |
+                Count the breaches `GET /v3/orgs/{org_id}/exposure-breaches` would list for the same filter, over
+                every page: how many are open, acknowledged and closed, and how many were acknowledged with each
+                action. Counts by action cover the breaches with a current acknowledgement, so open breaches are not
+                among them, and an action taken in an earlier round of a revised breach is not counted.
+
+                It is over the same people as the list: those the caller holds `exposure-limits:view` on. A caller
+                who holds it on nobody gets zero counts. The response is not paginated. The resource has no
+                includes, so `included` is absent.
+            operationId: GetExposureBreachCounts
+            parameters:
+                - $ref: '#/components/parameters/org_id'
+                - $ref: '#/components/parameters/exposure_type'
+                - $ref: '#/components/parameters/exposure_breaches_filter'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetExposureBreachCounts'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Get exposure breach counts
+            tags:
+                - Exposure Limits
+            x-mint:
+                metadata:
+                    title: Get exposure breach counts
     /v3/orgs/{org_id}/exposure-breaches:
         get:
             description: |
@@ -86658,10 +86929,6 @@ paths:
                 - Cookie: []
             tags:
                 - Permits
-            x-ctrl-hub:
-                domain: projects
-                entity: PermitInsights
-                manual: true
             x-mint:
                 metadata:
                     title: Get permit insights
@@ -88649,7 +88916,7 @@ paths:
                 The report runs as the caller: every run executes with the creator's real materialised
                 grants, so a report can never surface rows its owner could not see for themselves. A report
                 on a saved query needs `reports:create`, and the query must exist and the caller must be able
-                to view it. A report with a `source` (`havs-gaps` or `havs-exposure`) needs
+                to view it. A report with a `source` (`havs-gaps`, `havs-exposure` or `havs-breaches`) needs
                 `havs-compliance:manage` across the organisation instead of both.
             operationId: CreateReport
             requestBody:
@@ -88882,9 +89149,6 @@ paths:
             summary: List scheme contracts
             tags:
                 - Scheme Contracts
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeContract
             x-mint:
                 metadata:
                     title: List scheme contracts
@@ -88911,9 +89175,6 @@ paths:
             summary: Create a new scheme contract
             tags:
                 - Scheme Contracts
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeContract
             x-mint:
                 metadata:
                     title: Create a scheme contract
@@ -88943,9 +89204,6 @@ paths:
             summary: Delete a scheme contract
             tags:
                 - Scheme Contracts
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeContract
             x-mint:
                 metadata:
                     title: Delete a scheme contract
@@ -88973,9 +89231,6 @@ paths:
             summary: Get a scheme contract
             tags:
                 - Scheme Contracts
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeContract
             x-mint:
                 metadata:
                     title: Get a scheme contract
@@ -89004,9 +89259,6 @@ paths:
             summary: Update an existing scheme contract
             tags:
                 - Scheme Contracts
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeContract
             x-mint:
                 metadata:
                     title: Update a scheme contract
@@ -89191,9 +89443,6 @@ paths:
             summary: List scheme share resources
             tags:
                 - Scheme Shares
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeShare
             x-mint:
                 metadata:
                     title: List scheme shares
@@ -89255,9 +89504,6 @@ paths:
             summary: Delete a scheme share
             tags:
                 - Scheme Shares
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeShare
             x-mint:
                 metadata:
                     title: Delete a scheme share
@@ -89348,9 +89594,6 @@ paths:
             summary: Get the removal impact of a scheme share
             tags:
                 - Scheme Shares
-            x-ctrl-hub:
-                domain: projects
-                entity: SchemeShareRemovalImpact
             x-mint:
                 metadata:
                     title: Get the removal impact of a scheme share
@@ -89414,9 +89657,6 @@ paths:
             summary: Delete a scheme
             tags:
                 - Schemes
-            x-ctrl-hub:
-                domain: projects
-                entity: Scheme
             x-mint:
                 metadata:
                     title: Delete a scheme
@@ -94560,9 +94800,6 @@ paths:
             summary: Delete a work order
             tags:
                 - Work Orders
-            x-ctrl-hub:
-                domain: projects
-                entity: WorkOrder
             x-mint:
                 metadata:
                     title: Delete a work order
@@ -94718,7 +94955,7 @@ paths:
             requestBody:
                 $ref: '#/components/requestBodies/ReplacePermitRelationshipsToWorkOrder'
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceWorkOrderPermits'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -94818,7 +95055,7 @@ paths:
             requestBody:
                 $ref: '#/components/requestBodies/ReplaceSiteManagerRelationshipsToWorkOrder'
             responses:
-                "201":
+                "200":
                     $ref: '#/components/responses/ReplaceWorkOrderSiteManagers'
                 "400":
                     $ref: '#/components/responses/BadRequest'
@@ -94902,9 +95139,6 @@ paths:
             summary: List work permits
             tags:
                 - Work Permits
-            x-ctrl-hub:
-                domain: projects
-                entity: WorkPermit
             x-mint:
                 metadata:
                     title: List work permits
@@ -94933,9 +95167,6 @@ paths:
             summary: Create a work permit
             tags:
                 - Work Permits
-            x-ctrl-hub:
-                domain: projects
-                entity: WorkPermit
             x-mint:
                 metadata:
                     title: Create a work permit
@@ -94964,9 +95195,6 @@ paths:
             summary: Get a work permit
             tags:
                 - Work Permits
-            x-ctrl-hub:
-                domain: projects
-                entity: WorkPermit
             x-mint:
                 metadata:
                     title: Get a work permit
@@ -95008,9 +95236,6 @@ paths:
             summary: Update a work permit
             tags:
                 - Work Permits
-            x-ctrl-hub:
-                domain: projects
-                entity: WorkPermit
             x-mint:
                 metadata:
                     title: Update a work permit
