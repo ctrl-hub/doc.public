@@ -22658,6 +22658,76 @@ components:
                     properties:
                         data:
                             $ref: '#/components/schemas/OrganisationRelationship'
+        MemberReportingLines:
+            type: object
+            description: |
+                A member's live reporting lines in one organisation: their managers one level up and the people they manage one
+                level down. It is read only, and carries no manager role or relationship id. Its id is the member's user id.
+            required:
+                - id
+                - type
+                - attributes
+                - meta
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The member's user id.
+                type:
+                    type: string
+                    const: member-reporting-lines
+                attributes:
+                    type: object
+                    required:
+                        - managers
+                        - reports
+                    properties:
+                        managers:
+                            type: array
+                            description: The member's managers, the primary manager first and then the secondary managers.
+                            items:
+                                $ref: '#/components/schemas/ReportingLinePerson'
+                        reports:
+                            type: array
+                            description: The people the member manages, primary and secondary, sorted by name.
+                            items:
+                                $ref: '#/components/schemas/ReportingLinePerson'
+                meta:
+                    type: object
+                    required:
+                        - organisation_id
+                    properties:
+                        organisation_id:
+                            type: string
+                            format: uuid
+                            description: |
+                                The organisation the lines were read in: the organisation in the path when the member belongs to it,
+                                otherwise the bridged organisation the member belongs to.
+        ReportingLinePerson:
+            type: object
+            description: One person on a member's reporting lines, and the kind of their relationship with the member.
+            required:
+                - id
+                - first_name
+                - last_name
+                - kind
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The person's user id.
+                first_name:
+                    type: string
+                    description: The person's first name, or empty when they have not given one.
+                last_name:
+                    type: string
+                    description: The person's last name, or empty when they have not given one.
+                kind:
+                    type: string
+                    enum:
+                        - primary
+                        - secondary
+                    description: Whether the relationship between this person and the member is primary or secondary.
         ServiceAccountKeySecret:
             description: A service account key with its client secret, which is shown only when the key is created.
             type: object
@@ -25463,7 +25533,15 @@ components:
                     type: string
                     enum:
                         - form-submissions
-                    description: The dataset the query runs against. v1 supports "form-submissions".
+                        - havs-exposures
+                        - exposure-breaches
+                    description: |
+                        The dataset the query runs against.
+                        - `form-submissions` (the default): one form's submissions, named by the form relationship.
+                        - `havs-exposures`: one row per HAVS exposure record. Columns: exposure_id, subject_id, recorded_by_id, havs_equipment_id, operation_id, work_order_id, start_time, end_time, duration_seconds, magnitude, points, a8, ppe_mask, ppe_ear_defenders, ppe_anti_vibration_gloves, ppe_eye_protection, recorded_at, created_at, updated_at.
+                        - `exposure-breaches`: one row per breach. Columns: breach_id, subject_id, exposure_id, exposure_type, period, starts_on, ends_on, peak_total, limit_total, limit_source, unit, status, over_limit, notified_at, acknowledged_by_id, acknowledged_at, action_id, action_name, signed_off_by_id, signed_off_at, created_at, updated_at. The acknowledgement note is never included.
+
+                        A query of a dataset other than `form-submissions` names no form. Its keys must be the dataset's columns, and each column's type is the dataset's, whatever the query declares. Person columns (subject_id, recorded_by_id, acknowledged_by_id, signed_off_by_id) are returned as the person's name, with the id under `<column>__id`. The two HAVS datasets need havs-compliance:manage across the organisation to create, read, change or run a query of them, and the query list leaves their queries out for anyone without it.
                 mode:
                     type: string
                     enum:
@@ -28084,6 +28162,548 @@ components:
                 town:
                     type: string
                     description: The town the street is in, in upper case.
+        SubmissionLayoutVersion:
+            type: object
+            description: >-
+                An immutable published snapshot of a submission layout, bound to one form schema version and assigned a 1-based iteration.
+            required:
+                - id
+                - type
+                - attributes
+                - meta
+                - relationships
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                type:
+                    type: string
+                    const: submission-layout-versions
+                attributes:
+                    $ref: '#/components/schemas/SubmissionLayoutVersionAttributes'
+                meta:
+                    $ref: '#/components/schemas/SubmissionLayoutVersionMeta'
+                relationships:
+                    $ref: '#/components/schemas/SubmissionLayoutVersionRelationships'
+        SubmissionLayoutVersionAttributes:
+            type: object
+            required:
+                - iteration
+                - definition
+                - backfill_rendered
+                - backfill_total
+                - published_at
+            properties:
+                iteration:
+                    type: integer
+                    minimum: 1
+                definition:
+                    $ref: '#/components/schemas/SubmissionLayoutDefinition'
+                backfill_rendered:
+                    type: integer
+                    minimum: 0
+                backfill_total:
+                    type: integer
+                    minimum: 0
+                published_at:
+                    type: string
+                    format: date-time
+        SubmissionLayoutVersionMeta:
+            type: object
+            required:
+                - created_at
+            properties:
+                created_at:
+                    type: string
+                    format: date-time
+        SubmissionLayoutVersionRelationships:
+            type: object
+            description: Relationships for a submission layout version
+            required:
+                - layout
+                - form
+                - schema
+                - organisation
+                - author
+            properties:
+                layout:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/SubmissionLayoutRelationship'
+                form:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/FormRelationship'
+                schema:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/FormSchemaRelationship'
+                organisation:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/OrganisationRelationship'
+                author:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            oneOf:
+                                - $ref: '#/components/schemas/AuthorRelationship'
+                                - type: "null"
+        SubmissionLayoutDefinition:
+            type: object
+            description: >-
+                Tokenised document model for a custom submission PDF layout. Never carries author-supplied HTML or CSS.
+            required:
+                - body
+            properties:
+                orientation:
+                    type: string
+                    enum:
+                        - portrait
+                        - landscape
+                    default: portrait
+                    description: A4 page orientation.
+                palette:
+                    type: object
+                    description: Bounded map (max 8 entries) of named 6-digit hex colours.
+                    maxProperties: 8
+                    additionalProperties:
+                        type: string
+                        pattern: "^#[0-9a-fA-F]{6}$"
+                logo:
+                    type:
+                        - object
+                        - "null"
+                    required:
+                        - image
+                        - height_mm
+                    properties:
+                        image:
+                            type: string
+                            format: uuid
+                        height_mm:
+                            type: integer
+                            minimum: 4
+                            maximum: 60
+                header:
+                    type:
+                        - object
+                        - "null"
+                    properties:
+                        show_logo:
+                            type: boolean
+                            default: true
+                        left_text:
+                            type: string
+                            maxLength: 200
+                        right_text:
+                            type: string
+                            maxLength: 200
+                        repeat_on_every_page:
+                            type: boolean
+                            default: false
+                footer:
+                    type:
+                        - object
+                        - "null"
+                    properties:
+                        left_text:
+                            type: string
+                            maxLength: 200
+                        show_ref:
+                            type: boolean
+                            default: true
+                        show_page_numbers:
+                            type: boolean
+                            default: true
+                appendix:
+                    type: boolean
+                    default: false
+                    description: >-
+                        When true, appends an Additional Submitted Data table for fields not placed anywhere in the layout.
+                body:
+                    type: array
+                    maxItems: 200
+                    items:
+                        $ref: '#/components/schemas/SubmissionLayoutNode'
+        SubmissionLayoutNode:
+            type: object
+            required:
+                - id
+                - kind
+            properties:
+                id:
+                    type: string
+                kind:
+                    type: string
+                    enum:
+                        - grid
+                        - pageBreak
+                        - spacer
+                rows:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SubmissionLayoutRow'
+                height:
+                    type: string
+                    enum:
+                        - tight
+                        - normal
+                        - tall
+        SubmissionLayoutRow:
+            type: object
+            required:
+                - id
+                - kind
+                - cells
+            properties:
+                id:
+                    type: string
+                kind:
+                    type: string
+                    enum:
+                        - row
+                        - collection
+                collection:
+                    type: string
+                    description: Repeating collection row ID when kind is collection.
+                cells:
+                    type: array
+                    minItems: 1
+                    maxItems: 24
+                    items:
+                        $ref: '#/components/schemas/SubmissionLayoutCell'
+        SubmissionLayoutCell:
+            type: object
+            required:
+                - id
+                - span
+                - content
+            properties:
+                id:
+                    type: string
+                span:
+                    type: integer
+                    minimum: 1
+                    maximum: 24
+                rowspan:
+                    type: integer
+                    minimum: 1
+                    maximum: 24
+                    default: 1
+                align:
+                    type: string
+                    enum:
+                        - left
+                        - center
+                        - right
+                    default: left
+                borders:
+                    type: object
+                    properties:
+                        top:
+                            type: string
+                            enum:
+                                - none
+                                - thin
+                                - thick
+                                - xthick
+                            default: none
+                        right:
+                            type: string
+                            enum:
+                                - none
+                                - thin
+                                - thick
+                                - xthick
+                            default: none
+                        bottom:
+                            type: string
+                            enum:
+                                - none
+                                - thin
+                                - thick
+                                - xthick
+                            default: none
+                        left:
+                            type: string
+                            enum:
+                                - none
+                                - thin
+                                - thick
+                                - xthick
+                            default: none
+                padding:
+                    type: string
+                    enum:
+                        - tight
+                        - normal
+                        - roomy
+                    default: normal
+                background:
+                    type: string
+                    default: none
+                conditions:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - field
+                            - equals
+                        properties:
+                            field:
+                                type: string
+                            equals:
+                                type: string
+                content:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SubmissionLayoutInline'
+        SubmissionLayoutInline:
+            type: object
+            required:
+                - id
+                - kind
+            properties:
+                id:
+                    type: string
+                kind:
+                    type: string
+                    enum:
+                        - text
+                        - value
+                        - tick
+                        - optionText
+                        - charBoxes
+                        - image
+                        - fieldImage
+                value:
+                    type: string
+                    description: Static text content (when kind is text).
+                emphasis:
+                    type: string
+                    enum:
+                        - plain
+                        - bold
+                        - heading
+                color:
+                    type: string
+                field:
+                    type: string
+                    description: Target schema field ID (when kind is value, tick, optionText, charBoxes, or fieldImage).
+                label:
+                    type:
+                        - string
+                        - "null"
+                empty:
+                    type: string
+                format:
+                    type: string
+                    enum:
+                        - default
+                        - date
+                        - time
+                equals:
+                    type: string
+                style:
+                    type: string
+                    enum:
+                        - box
+                        - boxLight
+                        - bare
+                options:
+                    type: array
+                    items:
+                        type: string
+                separator:
+                    type: string
+                highlight:
+                    type: string
+                    enum:
+                        - underline
+                        - unstrike
+                length:
+                    type:
+                        - integer
+                        - "null"
+                    minimum: 1
+                    maximum: 64
+                passthrough:
+                    type: array
+                    items:
+                        type: string
+                image:
+                    type: string
+                    format: uuid
+                height_mm:
+                    type: integer
+                    minimum: 2
+                    maximum: 200
+                max_height_mm:
+                    type: integer
+                    minimum: 2
+                    maximum: 200
+        SubmissionLayoutRelationship:
+            type: object
+            required:
+                - id
+                - type
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                type:
+                    type: string
+                    const: submission-layouts
+        SubmissionLayout:
+            type: object
+            description: >-
+                A mutable submission layout container belonging to a form and targeting a specific schema version. Only published versions render archived PDFs.
+            required:
+                - id
+                - type
+                - attributes
+                - meta
+                - relationships
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                type:
+                    type: string
+                    const: submission-layouts
+                attributes:
+                    $ref: '#/components/schemas/SubmissionLayoutAttributes'
+                meta:
+                    $ref: '#/components/schemas/SubmissionLayoutMeta'
+                relationships:
+                    $ref: '#/components/schemas/SubmissionLayoutRelationships'
+        SubmissionLayoutAttributes:
+            type: object
+            required:
+                - name
+                - status
+                - definition
+            properties:
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                description:
+                    type: string
+                    maxLength: 500
+                status:
+                    type: string
+                    enum:
+                        - draft
+                        - live
+                        - retired
+                definition:
+                    $ref: '#/components/schemas/SubmissionLayoutDefinition'
+        SubmissionLayoutMeta:
+            type: object
+            required:
+                - created_at
+                - updated_at
+            properties:
+                created_at:
+                    type: string
+                    format: date-time
+                updated_at:
+                    type: string
+                    format: date-time
+        SubmissionLayoutRelationships:
+            type: object
+            description: Relationships for a submission layout
+            required:
+                - form
+                - schema
+                - organisation
+                - author
+            properties:
+                form:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/FormRelationship'
+                schema:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/FormSchemaRelationship'
+                organisation:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            $ref: '#/components/schemas/OrganisationRelationship'
+                author:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            oneOf:
+                                - $ref: '#/components/schemas/AuthorRelationship'
+                                - type: "null"
+                latest_version:
+                    type: object
+                    required:
+                        - data
+                    properties:
+                        data:
+                            oneOf:
+                                - $ref: '#/components/schemas/SubmissionLayoutVersionRelationship'
+                                - type: "null"
+        SubmissionLayoutVersionRelationship:
+            type: object
+            required:
+                - id
+                - type
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                type:
+                    type: string
+                    const: submission-layout-versions
+        SubmissionLayoutIncludes:
+            type: array
+            description: Related resources that can be included when a submission layout is returned
+            items:
+                discriminator:
+                    propertyName: type
+                    mapping:
+                        forms: "#/components/schemas/Form"
+                        form-schemas: "#/components/schemas/FormSchema"
+                        submission-layout-versions: "#/components/schemas/SubmissionLayoutVersion"
+                        organisations: "#/components/schemas/Organisation"
+                        users: "#/components/schemas/User"
+                oneOf:
+                    - $ref: '#/components/schemas/Form'
+                    - $ref: '#/components/schemas/FormSchema'
+                    - $ref: '#/components/schemas/SubmissionLayoutVersion'
+                    - $ref: '#/components/schemas/Organisation'
+                    - $ref: '#/components/schemas/User'
         TrainingCompletionIncludes:
             type: array
             description: Related resources that can be included when a training completion is returned
@@ -37782,6 +38402,26 @@ components:
                                 included:
                                     $ref: '#/components/schemas/UserIncludes'
                             - $ref: '#/components/schemas/JSONAPI'
+        GetMemberReportingLines:
+            description: A member's reporting lines in the organisation.
+            headers:
+                Content-Type:
+                    $ref: '#/components/headers/content-type'
+                Content-Length:
+                    $ref: '#/components/headers/content-length'
+                X-Request-ID:
+                    $ref: '#/components/headers/x-request-id'
+            content:
+                application/vnd.api+json:
+                    schema:
+                        allOf:
+                            - type: object
+                              required:
+                                - data
+                              properties:
+                                data:
+                                    $ref: '#/components/schemas/MemberReportingLines'
+                            - $ref: '#/components/schemas/JSONAPI'
         ListMyPeople:
             description: The people the caller manages in an organisation.
             headers:
@@ -40301,6 +40941,96 @@ components:
                                                         wherever its data is displayed — for OS open data, the Crown
                                                         copyright notice. Show it with the results, as given. Absent
                                                         when the provider sent none.
+        ListSubmissionLayoutVersions:
+            description: Get a list of submission layout versions.
+            headers:
+                Content-Type:
+                    $ref: '#/components/headers/content-type'
+                Content-Length:
+                    $ref: '#/components/headers/content-length'
+                X-Request-ID:
+                    $ref: '#/components/headers/x-request-id'
+            content:
+                application/vnd.api+json:
+                    schema:
+                        allOf:
+                            - type: object
+                              required:
+                                - data
+                              properties:
+                                data:
+                                    title: A list of submission layout versions
+                                    type: array
+                                    items:
+                                        $ref: '#/components/schemas/SubmissionLayoutVersion'
+                            - $ref: '#/components/schemas/DocumentMeta'
+                            - $ref: '#/components/schemas/JSONAPI'
+        GetSubmissionLayoutVersion:
+            description: Get a submission layout version.
+            headers:
+                Content-Type:
+                    $ref: '#/components/headers/content-type'
+                Content-Length:
+                    $ref: '#/components/headers/content-length'
+                X-Request-ID:
+                    $ref: '#/components/headers/x-request-id'
+            content:
+                application/vnd.api+json:
+                    schema:
+                        allOf:
+                            - type: object
+                              required:
+                                - data
+                              properties:
+                                data:
+                                    $ref: '#/components/schemas/SubmissionLayoutVersion'
+                            - $ref: '#/components/schemas/JSONAPI'
+        ListSubmissionLayouts:
+            description: Get a list of submission layouts.
+            headers:
+                Content-Type:
+                    $ref: '#/components/headers/content-type'
+                Content-Length:
+                    $ref: '#/components/headers/content-length'
+                X-Request-ID:
+                    $ref: '#/components/headers/x-request-id'
+            content:
+                application/vnd.api+json:
+                    schema:
+                        allOf:
+                            - type: object
+                              required:
+                                - data
+                              properties:
+                                data:
+                                    title: A list of submission layouts
+                                    type: array
+                                    items:
+                                        $ref: '#/components/schemas/SubmissionLayout'
+                            - $ref: '#/components/schemas/DocumentMeta'
+                            - $ref: '#/components/schemas/JSONAPI'
+        GetSubmissionLayout:
+            description: Get a submission layout.
+            headers:
+                Content-Type:
+                    $ref: '#/components/headers/content-type'
+                Content-Length:
+                    $ref: '#/components/headers/content-length'
+                X-Request-ID:
+                    $ref: '#/components/headers/x-request-id'
+            content:
+                application/vnd.api+json:
+                    schema:
+                        allOf:
+                            - type: object
+                              required:
+                                - data
+                              properties:
+                                data:
+                                    $ref: '#/components/schemas/SubmissionLayout'
+                                included:
+                                    $ref: '#/components/schemas/SubmissionLayoutIncludes'
+                            - $ref: '#/components/schemas/JSONAPI'
         ListTrainingCompletions:
             description: Get a list of training completions.
             headers:
@@ -48666,6 +49396,74 @@ components:
                 asks for the next page: `and(eq(term,"high street"),eq(after,42502279))`.
 
                 For more information on using named filters, see [the docs](https://docs.ctrl-hub.com/api-reference/features#filtering)
+            required: false
+            schema:
+                type: string
+                default: ""
+        submission_layout_versions_filter:
+            name: filter
+            in: query
+            description: |
+                Filters the response data based on the value provided.
+
+                Available filters:
+
+                - `eq(id,xxx)`: Filter submission layout versions by ID.
+                - `eq(organisation,xxx)`: Filter submission layout versions by organisation ID.
+                - `eq(layout,xxx)`: Filter submission layout versions by layout ID.
+                - `eq(form,xxx)`: Filter submission layout versions by form ID.
+
+                For more information on using named filters, see [the docs](https://docs.ctrl-hub.com/api-reference/features#filtering)
+            required: false
+            schema:
+                type: string
+                default: ""
+        submission_layout_version_id:
+            name: submission_layout_version_id
+            in: path
+            required: true
+            description: The unique identifier for the submission layout version.
+            schema:
+                type: string
+                format: uuid
+            example: 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f
+        submission_layouts_filter:
+            name: filter
+            in: query
+            description: |
+                Filters the response data based on the value provided.
+
+                Available filters:
+
+                - `eq(id,xxx)`: Filter submission layouts by ID.
+                - `eq(organisation,xxx)`: Filter submission layouts by organisation ID.
+                - `eq(form,xxx)`: Filter submission layouts by form ID.
+                - `eq(status,xxx)`: Filter submission layouts by status (`draft`, `live`, `retired`).
+
+                For more information on using named filters, see [the docs](https://docs.ctrl-hub.com/api-reference/features#filtering)
+            required: false
+            schema:
+                type: string
+                default: ""
+        submission_layout_id:
+            name: submission_layout_id
+            in: path
+            required: true
+            description: The unique identifier for the submission layout.
+            schema:
+                type: string
+                format: uuid
+            example: 3a7c8e12-4b5d-4f9a-8c21-9d0e5b6a7c34
+        submission_layouts_include:
+            name: include
+            in: query
+            description: |
+                Related resources to include in the response.
+
+                Available includes:
+                - `form`: Include the form this layout belongs to.
+                - `schema`: Include the target form schema version.
+                - `latest_version`: Include the latest published layout version.
             required: false
             schema:
                 type: string
@@ -64699,6 +65497,15 @@ components:
                                                 type: string
                                                 enum:
                                                     - form-submissions
+                                                    - havs-exposures
+                                                    - exposure-breaches
+                                                description: |
+                                                    The dataset the query runs against.
+                                                    - `form-submissions` (the default): one form's submissions, named by the form relationship.
+                                                    - `havs-exposures`: one row per HAVS exposure record. Columns: exposure_id, subject_id, recorded_by_id, havs_equipment_id, operation_id, work_order_id, start_time, end_time, duration_seconds, magnitude, points, a8, ppe_mask, ppe_ear_defenders, ppe_anti_vibration_gloves, ppe_eye_protection, recorded_at, created_at, updated_at.
+                                                    - `exposure-breaches`: one row per breach. Columns: breach_id, subject_id, exposure_id, exposure_type, period, starts_on, ends_on, peak_total, limit_total, limit_source, unit, status, over_limit, notified_at, acknowledged_by_id, acknowledged_at, action_id, action_name, signed_off_by_id, signed_off_at, created_at, updated_at. The acknowledgement note is never included.
+
+                                                    A query of a dataset other than `form-submissions` names no form. Its keys must be the dataset's columns, and each column's type is the dataset's, whatever the query declares. Person columns (subject_id, recorded_by_id, acknowledged_by_id, signed_off_by_id) are returned as the person's name, with the id under `<column>__id`. The two HAVS datasets need havs-compliance:manage across the organisation to create, read, change or run a query of them, and the query list leaves their queries out for anyone without it.
                                             mode:
                                                 type: string
                                                 enum:
@@ -66490,6 +67297,110 @@ components:
                                                 description: Each set of rates and the date it takes effect. No two sets may take effect on the same date, and every amount is more than zero and in GBP.
                                                 items:
                                                     $ref: '#/components/schemas/StandardRateSet'
+        CreateSubmissionLayout:
+            required: true
+            description: The submission layout to create.
+            content:
+                application/vnd.api+json:
+                    schema:
+                        type: object
+                        required:
+                            - data
+                        properties:
+                            data:
+                                type: object
+                                required:
+                                    - type
+                                    - attributes
+                                    - relationships
+                                properties:
+                                    type:
+                                        type: string
+                                        const: submission-layouts
+                                    attributes:
+                                        type: object
+                                        required:
+                                            - name
+                                        properties:
+                                            name:
+                                                type: string
+                                                minLength: 1
+                                                maxLength: 120
+                                            description:
+                                                type: string
+                                                maxLength: 500
+                                            definition:
+                                                $ref: '#/components/schemas/SubmissionLayoutDefinition'
+                                    relationships:
+                                        type: object
+                                        required:
+                                            - form
+                                            - schema
+                                        properties:
+                                            form:
+                                                type: object
+                                                required:
+                                                    - data
+                                                properties:
+                                                    data:
+                                                        $ref: '#/components/schemas/FormRelationship'
+                                            schema:
+                                                type: object
+                                                required:
+                                                    - data
+                                                properties:
+                                                    data:
+                                                        $ref: '#/components/schemas/FormSchemaRelationship'
+        UpdateSubmissionLayout:
+            required: true
+            description: Fields to update on the submission layout draft.
+            content:
+                application/vnd.api+json:
+                    schema:
+                        type: object
+                        required:
+                            - data
+                        properties:
+                            data:
+                                type: object
+                                required:
+                                    - type
+                                    - id
+                                properties:
+                                    type:
+                                        type: string
+                                        const: submission-layouts
+                                    id:
+                                        type: string
+                                        format: uuid
+                                    attributes:
+                                        type: object
+                                        properties:
+                                            name:
+                                                type: string
+                                                minLength: 1
+                                                maxLength: 120
+                                            description:
+                                                type: string
+                                                maxLength: 500
+                                            status:
+                                                type: string
+                                                enum:
+                                                    - draft
+                                                    - live
+                                                    - retired
+                                            definition:
+                                                $ref: '#/components/schemas/SubmissionLayoutDefinition'
+                                    relationships:
+                                        type: object
+                                        properties:
+                                            schema:
+                                                type: object
+                                                required:
+                                                    - data
+                                                properties:
+                                                    data:
+                                                        $ref: '#/components/schemas/FormSchemaRelationship'
         CreateTrainingCompletion:
             required: true
             description: The training completion to create.
@@ -85601,6 +86512,53 @@ paths:
             x-mint:
                 metadata:
                     title: Update a member
+    /v3/orgs/{org_id}/iam/members/{member_id}/reporting-lines:
+        get:
+            description: |
+                Answers with the member's managers and the people they manage through live management relationships in the
+                member's own organisation, one level in each direction. The console draws it as the org chart on a member's
+                profile.
+
+                `org_id` is the organisation the profile is viewed from. The lines are read there when the member belongs to it.
+                Otherwise they are read in an organisation bridged to it, in either direction, that the member is an active
+                member of and where the `iam.management_relationships` feature is on: the one with the lowest id, when there are
+                several, among those the caller may see a profile in. So a network's member who opens a contractor's worker sees
+                the worker's reporting lines in the contractor, in one request. `meta.organisation_id` names the organisation the
+                lines were read in.
+
+                Each person carries their name and whether their relationship with the member is primary or secondary. Nothing
+                else of the relationship is given: no manager role and no relationship id. So the caller needs no
+                `management-relationships:view`. They must be able to see a member's profile in `org_id` (otherwise 401), and in
+                the organisation the lines are read in: a member of it, a member of an organisation bridged to it, or a Ctrl Hub
+                staff member elevated into it with `users:view`.
+
+                `managers` lists the primary manager first, then the secondary managers, each sorted by name. `reports` lists
+                every person the member manages, sorted by name.
+
+                Answers 404 when there is no organisation the caller may read the lines in: the member belongs to neither `org_id`
+                nor a bridged organisation the caller can see, or the `iam.management_relationships` feature is off there.
+            operationId: GetMemberReportingLines
+            parameters:
+                - $ref: '#/components/parameters/org_id'
+                - $ref: '#/components/parameters/member_id'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetMemberReportingLines'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Get a member's reporting lines
+            tags:
+                - Organisations
     /v3/orgs/{org_id}/iam/my-people:
         get:
             description: |
@@ -91950,6 +92908,204 @@ paths:
             x-mint:
                 metadata:
                     title: Search for streets
+    /v3/submission-layout-versions:
+        get:
+            description: List published versions of submission layouts.
+            operationId: ListSubmissionLayoutVersions
+            parameters:
+                - $ref: '#/components/parameters/submission_layout_versions_filter'
+                - $ref: '#/components/parameters/limit'
+                - $ref: '#/components/parameters/offset'
+                - $ref: '#/components/parameters/page'
+            responses:
+                "200":
+                    $ref: '#/components/responses/ListSubmissionLayoutVersions'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: List submission layout versions
+            tags:
+                - Forms, Schemas and Categories
+            x-mint:
+                metadata:
+                    title: List submission layout versions
+    /v3/submission-layout-versions/{submission_layout_version_id}:
+        get:
+            description: Get a single published submission layout version by ID.
+            operationId: GetSubmissionLayoutVersion
+            parameters:
+                - $ref: '#/components/parameters/submission_layout_version_id'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetSubmissionLayoutVersion'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Get a submission layout version
+            tags:
+                - Forms, Schemas and Categories
+            x-mint:
+                metadata:
+                    title: Get a submission layout version
+    /v3/submission-layouts:
+        get:
+            description: List custom submission layouts for forms in the caller's accessible organisations.
+            operationId: ListSubmissionLayouts
+            parameters:
+                - $ref: '#/components/parameters/submission_layouts_filter'
+                - $ref: '#/components/parameters/limit'
+                - $ref: '#/components/parameters/offset'
+                - $ref: '#/components/parameters/page'
+            responses:
+                "200":
+                    $ref: '#/components/responses/ListSubmissionLayouts'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: List submission layouts
+            tags:
+                - Forms, Schemas and Categories
+            x-mint:
+                metadata:
+                    title: List submission layouts
+        post:
+            description: Create a new draft submission layout for a form, targeting a specific form schema version.
+            operationId: CreateSubmissionLayout
+            requestBody:
+                $ref: '#/components/requestBodies/CreateSubmissionLayout'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetSubmissionLayout'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Create a submission layout
+            tags:
+                - Forms, Schemas and Categories
+            x-mint:
+                metadata:
+                    title: Create a submission layout
+    /v3/submission-layouts/{submission_layout_id}:
+        get:
+            description: Get a single submission layout by ID.
+            operationId: GetSubmissionLayout
+            parameters:
+                - $ref: '#/components/parameters/submission_layout_id'
+                - $ref: '#/components/parameters/submission_layouts_include'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetSubmissionLayout'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Get a submission layout
+            tags:
+                - Forms, Schemas and Categories
+            x-mint:
+                metadata:
+                    title: Get a submission layout
+        patch:
+            description: Update a submission layout's name, description, status, target schema, or draft definition. Draft saves allow broken field references while a layout is being repaired after a schema bump.
+            operationId: UpdateSubmissionLayout
+            parameters:
+                - $ref: '#/components/parameters/submission_layout_id'
+            requestBody:
+                $ref: '#/components/requestBodies/UpdateSubmissionLayout'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetSubmissionLayout'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Update a submission layout
+            tags:
+                - Forms, Schemas and Categories
+            x-mint:
+                metadata:
+                    title: Update a submission layout
+    /v3/submission-layouts/{submission_layout_id}/versions:
+        post:
+            description: Validate the layout's draft definition against its target schema and mint an immutable published submission layout version.
+            operationId: PublishSubmissionLayout
+            parameters:
+                - $ref: '#/components/parameters/submission_layout_id'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetSubmissionLayoutVersion'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+                "422":
+                    $ref: '#/components/responses/UnprocessableEntity'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Publish a submission layout version
+            tags:
+                - Forms, Schemas and Categories
+            x-mint:
+                metadata:
+                    title: Publish a submission layout version
     /v3/training-completions:
         get:
             description: List all training completions.
