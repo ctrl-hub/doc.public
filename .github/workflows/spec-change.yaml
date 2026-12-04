@@ -1,8 +1,7 @@
 name: OpenAPI Spec Update Receiver
 
-# mono sends `openapi_spec_updated` whenever api/openapi/generated.public.yaml changes on main.
-# The API Reference tab renders api-reference/openapi.yaml as-is, so this copies the new spec over
-# it and opens a pull request; merging publishes it through Mintlify.
+# Updates api-reference/openapi.yaml on repository_dispatch (`openapi_spec_updated`) and opens a PR;
+# merging publishes it through Mintlify.
 on:
   repository_dispatch:
     types: [openapi_spec_updated]
@@ -22,19 +21,6 @@ on:
         description: 'Full commit SHA to download the spec from'
         required: true
         type: string
-      commit_short_sha:
-        description: 'Short commit SHA (for branch naming - first 7 chars)'
-        required: true
-        type: string
-      commit_author:
-        description: 'Commit author username'
-        required: true
-        type: string
-      commit_message:
-        description: 'Commit message'
-        required: false
-        default: 'Manual OpenAPI spec update'
-        type: string
 
 jobs:
   handle-spec-update:
@@ -44,21 +30,12 @@ jobs:
       SOURCE_OWNER: ${{ inputs.source_owner || github.event.client_payload.source_owner }}
       SOURCE_REPO: ${{ inputs.source_repo || github.event.client_payload.source_repo }}
       COMMIT_SHA: ${{ inputs.commit_sha || github.event.client_payload.commit_sha }}
-      COMMIT_SHORT_SHA: ${{ inputs.commit_short_sha || github.event.client_payload.commit_short_sha }}
-      COMMIT_AUTHOR: ${{ inputs.commit_author || github.event.client_payload.commit_author }}
-      COMMIT_MESSAGE: ${{ inputs.commit_message || github.event.client_payload.commit_message }}
     steps:
       - name: Checkout doc.public repo
         uses: actions/checkout@v4
 
-      - name: Display dispatch payload
-        run: |
-          echo "OpenAPI spec update from $SOURCE_OWNER/$SOURCE_REPO"
-          echo "Commit SHA: $COMMIT_SHA"
-          echo "Short SHA: $COMMIT_SHORT_SHA"
-          echo "Author: $COMMIT_AUTHOR"
-          echo "Message: $COMMIT_MESSAGE"
-          echo "Triggered via: $GITHUB_EVENT_NAME"
+      - name: Log trigger event
+        run: echo "Triggered via: $GITHUB_EVENT_NAME"
 
       - name: Download updated OpenAPI spec
         env:
@@ -67,22 +44,17 @@ jobs:
           # source_owner, source_repo and commit_sha steer the download URL, so they are checked
           # against GitHub's own name and SHA charsets before use.
           if ! [[ "$SOURCE_OWNER" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$ ]]; then
-            echo "❌ source_owner \"$SOURCE_OWNER\" is not a valid GitHub owner name"
+            echo "❌ source_owner is not a valid GitHub owner name"
             exit 1
           fi
 
           if ! [[ "$SOURCE_REPO" =~ ^[A-Za-z0-9_.-]{1,100}$ ]]; then
-            echo "❌ source_repo \"$SOURCE_REPO\" is not a valid GitHub repository name"
+            echo "❌ source_repo is not a valid GitHub repository name"
             exit 1
           fi
 
           if ! [[ "$COMMIT_SHA" =~ ^[0-9a-f]{7,40}$ ]]; then
-            echo "❌ commit_sha \"$COMMIT_SHA\" is not a valid commit SHA"
-            exit 1
-          fi
-
-          if ! [[ "$COMMIT_SHORT_SHA" =~ ^[0-9a-f]{7,40}$ ]]; then
-            echo "❌ commit_short_sha \"$COMMIT_SHORT_SHA\" is not a valid commit SHA"
+            echo "❌ commit_sha is not a valid commit SHA"
             exit 1
           fi
 
@@ -130,18 +102,11 @@ jobs:
         with:
           token: ${{ secrets.CTRL_HUB_BOT_REPO_ACCESS_TOKEN }}
           add-paths: api-reference/openapi.yaml
-          commit-message: Update API spec
-          title: "OpenAPI spec update from ${{ env.SOURCE_REPO }} ${{ env.COMMIT_SHORT_SHA }}"
+          commit-message: Update OpenAPI specification
+          title: "Update OpenAPI specification"
           body: |
             ## OpenAPI Spec Update
 
-            This PR contains an automated update to the API Reference spec (`api-reference/openapi.yaml`), copied from `api/openapi/generated.public.yaml`. Merging it publishes the new reference.
-
-            **Source:** ${{ env.SOURCE_OWNER }}/${{ env.SOURCE_REPO }}
-            **Commit:** ${{ env.COMMIT_SHORT_SHA }}
-            **Author:** @${{ env.COMMIT_AUTHOR }}
-            **Message:** ${{ env.COMMIT_MESSAGE }}
-            **Triggered via:** ${{ github.event_name == 'workflow_dispatch' && '🖱️ Manual dispatch' || '🤖 Repository dispatch' }}
-          branch: openapi-update-${{ env.COMMIT_SHORT_SHA }}
+            This PR contains an automated update to the API Reference specification (`api-reference/openapi.yaml`). Merging it publishes the updated reference.
+          branch: openapi-spec-update
           delete-branch: true
-          reviewers: ${{ env.COMMIT_AUTHOR }}
