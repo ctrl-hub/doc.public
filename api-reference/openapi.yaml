@@ -21897,6 +21897,8 @@ components:
                 - status
                 - issue_url
                 - triage_notes
+                - noteworthy
+                - source
                 - author
             properties:
                 category:
@@ -21929,8 +21931,25 @@ components:
                         - string
                         - "null"
                     description: Ctrl Hub staff's internal notes.
+                noteworthy:
+                    type: boolean
+                    description: Whether Ctrl Hub staff flagged this feedback to discuss as a team.
+                source:
+                    type: string
+                    enum:
+                        - user
+                        - internal
+                    description: Whether the feedback came from a console user or was logged internally by staff.
                 author:
                     $ref: '#/components/schemas/FeedbackAuthor'
+                contact:
+                    type: object
+                    description: Customer contact recorded when feedback is logged internally by staff.
+                    properties:
+                        name:
+                            type: string
+                        email:
+                            type: string
         FeedbackMeta:
             type: object
             description: Metadata for a piece of feedback.
