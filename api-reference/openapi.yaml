@@ -22658,6 +22658,76 @@ components:
                     properties:
                         data:
                             $ref: '#/components/schemas/OrganisationRelationship'
+        MemberReportingLines:
+            type: object
+            description: |
+                A member's live reporting lines in one organisation: their managers one level up and the people they manage one
+                level down. It is read only, and carries no manager role or relationship id. Its id is the member's user id.
+            required:
+                - id
+                - type
+                - attributes
+                - meta
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The member's user id.
+                type:
+                    type: string
+                    const: member-reporting-lines
+                attributes:
+                    type: object
+                    required:
+                        - managers
+                        - reports
+                    properties:
+                        managers:
+                            type: array
+                            description: The member's managers, the primary manager first and then the secondary managers.
+                            items:
+                                $ref: '#/components/schemas/ReportingLinePerson'
+                        reports:
+                            type: array
+                            description: The people the member manages, primary and secondary, sorted by name.
+                            items:
+                                $ref: '#/components/schemas/ReportingLinePerson'
+                meta:
+                    type: object
+                    required:
+                        - organisation_id
+                    properties:
+                        organisation_id:
+                            type: string
+                            format: uuid
+                            description: |
+                                The organisation the lines were read in: the organisation in the path when the member belongs to it,
+                                otherwise the bridged organisation the member belongs to.
+        ReportingLinePerson:
+            type: object
+            description: One person on a member's reporting lines, and the kind of their relationship with the member.
+            required:
+                - id
+                - first_name
+                - last_name
+                - kind
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    description: The person's user id.
+                first_name:
+                    type: string
+                    description: The person's first name, or empty when they have not given one.
+                last_name:
+                    type: string
+                    description: The person's last name, or empty when they have not given one.
+                kind:
+                    type: string
+                    enum:
+                        - primary
+                        - secondary
+                    description: Whether the relationship between this person and the member is primary or secondary.
         ServiceAccountKeySecret:
             description: A service account key with its client secret, which is shown only when the key is created.
             type: object
@@ -37781,6 +37851,26 @@ components:
                                     $ref: '#/components/schemas/User'
                                 included:
                                     $ref: '#/components/schemas/UserIncludes'
+                            - $ref: '#/components/schemas/JSONAPI'
+        GetMemberReportingLines:
+            description: A member's reporting lines in the organisation.
+            headers:
+                Content-Type:
+                    $ref: '#/components/headers/content-type'
+                Content-Length:
+                    $ref: '#/components/headers/content-length'
+                X-Request-ID:
+                    $ref: '#/components/headers/x-request-id'
+            content:
+                application/vnd.api+json:
+                    schema:
+                        allOf:
+                            - type: object
+                              required:
+                                - data
+                              properties:
+                                data:
+                                    $ref: '#/components/schemas/MemberReportingLines'
                             - $ref: '#/components/schemas/JSONAPI'
         ListMyPeople:
             description: The people the caller manages in an organisation.
@@ -85601,6 +85691,53 @@ paths:
             x-mint:
                 metadata:
                     title: Update a member
+    /v3/orgs/{org_id}/iam/members/{member_id}/reporting-lines:
+        get:
+            description: |
+                Answers with the member's managers and the people they manage through live management relationships in the
+                member's own organisation, one level in each direction. The console draws it as the org chart on a member's
+                profile.
+
+                `org_id` is the organisation the profile is viewed from. The lines are read there when the member belongs to it.
+                Otherwise they are read in an organisation bridged to it, in either direction, that the member is an active
+                member of and where the `iam.management_relationships` feature is on: the one with the lowest id, when there are
+                several, among those the caller may see a profile in. So a network's member who opens a contractor's worker sees
+                the worker's reporting lines in the contractor, in one request. `meta.organisation_id` names the organisation the
+                lines were read in.
+
+                Each person carries their name and whether their relationship with the member is primary or secondary. Nothing
+                else of the relationship is given: no manager role and no relationship id. So the caller needs no
+                `management-relationships:view`. They must be able to see a member's profile in `org_id` (otherwise 401), and in
+                the organisation the lines are read in: a member of it, a member of an organisation bridged to it, or a Ctrl Hub
+                staff member elevated into it with `users:view`.
+
+                `managers` lists the primary manager first, then the secondary managers, each sorted by name. `reports` lists
+                every person the member manages, sorted by name.
+
+                Answers 404 when there is no organisation the caller may read the lines in: the member belongs to neither `org_id`
+                nor a bridged organisation the caller can see, or the `iam.management_relationships` feature is off there.
+            operationId: GetMemberReportingLines
+            parameters:
+                - $ref: '#/components/parameters/org_id'
+                - $ref: '#/components/parameters/member_id'
+            responses:
+                "200":
+                    $ref: '#/components/responses/GetMemberReportingLines'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorised'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "500":
+                    $ref: '#/components/responses/InternalServerError'
+            security:
+                - Session: []
+                - OAuth2: []
+                - Cookie: []
+            summary: Get a member's reporting lines
+            tags:
+                - Organisations
     /v3/orgs/{org_id}/iam/my-people:
         get:
             description: |
